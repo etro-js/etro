@@ -8,6 +8,7 @@ and this project adheres to [Semantic Versioning](http://semver.org/).
 ## Unreleased
 ### Fixed
 - The `KeyFrame` constructor now supports custom interpolation functions ([#373](https://github.com/etro-js/etro/pull/373) by [@uzumakienes](https://github.com/uzumakienes)).
+- `Font.toString()` now separates the line height from the font size with `/`, `parseFont()` no longer passes the line height as the font stretch, and `KeyFrame.withKeys()` is no longer ignored when interpolating objects ([#378](https://github.com/etro-js/etro/pull/378) by [@jackpenna7-lab](https://github.com/jackpenna7-lab)).
 
 ## [0.14.1] - 2026-08-12
 ### Fixed
