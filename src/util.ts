@@ -109,7 +109,7 @@ type Interpolate = <U = number | object>(
  */
 export class KeyFrame<T> {
   value: (number|T|Interpolate)[][]
-  /** Keys to interpolate, or all keys if undefined */
+  /** Keys to interpolate, or all keys if empty */
   interpolationKeys: string[]
 
   constructor (...value: (number|T|Interpolate)[][]) {
@@ -264,9 +264,13 @@ export function linearInterp (x1: number | object, x2: number | object, t: numbe
     // Preserve prototype of objects
     const int = Object.create(Object.getPrototypeOf(x1))
     // Take the intersection of properties
-    const keys = Object.keys(x1) || objectKeys // TODO: reverse operands
+    const keys = Object.keys(x1)
     for (let i = 0; i < keys.length; i++) {
       const key = keys[i]
+      if (objectKeys && objectKeys.length > 0 && objectKeys.indexOf(key) === -1) {
+        int[key] = x1[key]
+        continue
+      }
       // eslint-disable-next-line no-prototype-builtins
       if (!x1.hasOwnProperty(key) || !x2.hasOwnProperty(key)) {
         continue
@@ -297,9 +301,13 @@ export function cosineInterp (x1: number | object, x2: number | object, t: numbe
     // Preserve prototype of objects
     const int = Object.create(Object.getPrototypeOf(x1))
     // Take the intersection of properties
-    const keys = Object.keys(x1) || objectKeys
+    const keys = Object.keys(x1)
     for (let i = 0; i < keys.length; i++) {
       const key = keys[i]
+      if (objectKeys && objectKeys.length > 0 && objectKeys.indexOf(key) === -1) {
+        int[key] = x1[key]
+        continue
+      }
       // eslint-disable-next-line no-prototype-builtins
       if (!x1.hasOwnProperty(key) || !x2.hasOwnProperty(key)) {
         continue
@@ -413,10 +421,11 @@ export class Font {
     if (this.stretch !== 'normal') {
       s += this.stretch + ' '
     }
-    s += `${this.size}${this.sizeUnit} `
+    s += `${this.size}${this.sizeUnit}`
     if (this.lineHeight !== 'normal') {
-      s += this.lineHeight + ' '
+      s += '/' + this.lineHeight
     }
+    s += ' '
     s += this.family
 
     return s
@@ -448,13 +457,13 @@ export function parseFont (str: string): Font {
   // Assign css string to html element
   parseFontEl.setAttribute('style', `font: ${str}`)
   const {
-    fontSize, fontFamily, fontStyle, fontVariant, fontWeight, lineHeight
+    fontSize, fontFamily, fontStyle, fontVariant, fontWeight, fontStretch, lineHeight
   } = parseFontEl.style
   parseFontEl.removeAttribute('style')
 
   const size = parseFloat(fontSize)
   const sizeUnit = fontSize.substring(size.toString().length)
-  return new Font(size, sizeUnit, fontFamily, fontStyle, fontVariant, fontWeight, lineHeight)
+  return new Font(size, sizeUnit, fontFamily, fontStyle, fontVariant, fontWeight, fontStretch, lineHeight)
 }
 
 /**
