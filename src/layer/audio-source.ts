@@ -13,6 +13,8 @@ interface AudioSource extends Base {
   playbackRate: number
   /** Seconds to skip ahead by */
   sourceStartTime: number
+  /** Whether the media repeats forever (the layer's duration becomes `Infinity`) */
+  loop: boolean
 }
 
 interface AudioSourceOptions extends Omit<BaseOptions, 'duration'> {
@@ -24,6 +26,7 @@ interface AudioSourceOptions extends Omit<BaseOptions, 'duration'> {
   muted?: boolean
   volume?: number
   playbackRate?: number
+  loop?: boolean
   onload?: (source: HTMLMediaElement, options: AudioSourceOptions) => void
 }
 
@@ -51,6 +54,8 @@ function AudioSourceMixin<OptionsSuperclass extends BaseOptions> (superclass: Co
     private _playbackRate: number
     private _initialized: boolean
     private _lastAudioDestination: AudioNode
+    private _loop: boolean
+    private _explicitDuration: number
 
     /**
      * @param options
@@ -62,6 +67,8 @@ function AudioSourceMixin<OptionsSuperclass extends BaseOptions> (superclass: Co
      * @param [options.muted=false]
      * @param [options.volume=1]
      * @param [options.playbackRate=1]
+     * @param [options.loop=false] - repeat the media forever. The layer's
+     * duration becomes `Infinity`.
      */
     constructor (options: MixedAudioSourceOptions) {
       if (!options.source) {
@@ -81,6 +88,7 @@ function AudioSourceMixin<OptionsSuperclass extends BaseOptions> (superclass: Co
       })
 
       this._initialized = false
+      this._explicitDuration = options.duration
       this._sourceStartTime = options.sourceStartTime || 0
       applyOptions(options, this)
 
@@ -93,8 +101,7 @@ function AudioSourceMixin<OptionsSuperclass extends BaseOptions> (superclass: Co
           throw new Error('options.sourceStartTime cannot exceed options.source.duration')
         }
 
-        this._unstretchedDuration = options.duration || (this.source.duration - this.sourceStartTime)
-        this.duration = this._unstretchedDuration / (this.playbackRate)
+        this._updateDuration()
         // onload will use `this`, and can't bind itself because it's before
         // super()
         onload && onload.bind(this)(this.source, options)
@@ -108,8 +115,27 @@ function AudioSourceMixin<OptionsSuperclass extends BaseOptions> (superclass: Co
       }
 
       this.source.addEventListener('durationchange', () => {
-        this.duration = options.duration || (this.source.duration - this.sourceStartTime)
+        this._updateDuration()
       })
+    }
+
+    private _updateDuration () {
+      this._unstretchedDuration = this.loop
+        ? Infinity
+        : this._explicitDuration || (this.source.duration - this.sourceStartTime)
+      this.duration = this._unstretchedDuration / this.playbackRate
+    }
+
+    /**
+     * Converts a time in the layer to a time in the media, wrapping around
+     * when looping
+     */
+    private _mediaTime (layerTime: number): number {
+      const mediaLength = this.source.duration - this.sourceStartTime
+      if (this.loop && mediaLength > 0) {
+        return this.sourceStartTime + (layerTime % mediaLength)
+      }
+      return this.sourceStartTime + layerTime
     }
 
     async whenReady (): Promise<void> {
@@ -148,7 +174,7 @@ function AudioSourceMixin<OptionsSuperclass extends BaseOptions> (superclass: Co
     }
 
     start () {
-      this.source.currentTime = this.currentTime + this.sourceStartTime
+      this.source.currentTime = this._mediaTime(this.currentTime)
       this.source.play()
     }
 
@@ -158,7 +184,7 @@ function AudioSourceMixin<OptionsSuperclass extends BaseOptions> (superclass: Co
       if (isNaN(this.currentTime)) {
         this.source.currentTime = this.sourceStartTime
       } else {
-        this.source.currentTime = this.currentTime + this.sourceStartTime
+        this.source.currentTime = this._mediaTime(this.currentTime)
       }
     }
 
@@ -192,6 +218,24 @@ function AudioSourceMixin<OptionsSuperclass extends BaseOptions> (superclass: Co
       this._playbackRate = value
       if (this._unstretchedDuration !== undefined) {
         this.duration = this._unstretchedDuration / value
+      }
+    }
+
+    /**
+     * Whether the media repeats forever. When `true`, the layer's duration is
+     * `Infinity`.
+     */
+    get loop (): boolean {
+      return this._loop
+    }
+
+    set loop (value: boolean) {
+      this._loop = value
+      if (this.source) {
+        this.source.loop = value
+      }
+      if (this._unstretchedDuration !== undefined) {
+        this._updateDuration()
       }
     }
 
@@ -239,7 +283,8 @@ function AudioSourceMixin<OptionsSuperclass extends BaseOptions> (superclass: Co
         duration: undefined, // important to include undefined keys, for applyOptions
         muted: false,
         volume: 1,
-        playbackRate: 1
+        playbackRate: 1,
+        loop: false
       }
     }
   }
