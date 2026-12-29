@@ -65,6 +65,49 @@ describe('Unit Tests ->', function () {
         expect(layer.duration).toBe(oldDuration / 2)
       })
 
+      it('should not loop by default', function () {
+        const layer = new CustomMedia({ startTime: 0, source })
+
+        expect(layer.loop).toBe(false)
+        expect(layer.duration).toBe(4)
+      })
+
+      it('should have an infinite duration when looping', function () {
+        const layer = new CustomMedia({ startTime: 0, source, loop: true })
+
+        expect(layer.loop).toBe(true)
+        expect(layer.duration).toBe(Infinity)
+      })
+
+      it('should set loop on the source when looping', function () {
+        const layer = new CustomMedia({ startTime: 0, source, loop: true })
+
+        expect(layer.source.loop).toBe(true)
+      })
+
+      it('should restore its duration when loop is turned off', function () {
+        const layer = new CustomMedia({ startTime: 0, source, loop: true })
+
+        layer.loop = false
+        expect(layer.duration).toBe(4)
+        expect(layer.source.loop).toBe(false)
+      })
+
+      it('should wrap source.currentTime when seeking past the media length while looping', function () {
+        const layer = new CustomMedia({ startTime: 0, source, loop: true })
+
+        layer.seek(5)
+        expect(layer.source.currentTime).toBe(1)
+      })
+
+      it('should wrap source.currentTime with sourceStartTime set while looping', function () {
+        const layer = new CustomMedia({ startTime: 0, source, loop: true, sourceStartTime: 1 })
+
+        // The looping section is 3 seconds long (from 1s to 4s in the media)
+        layer.seek(4)
+        expect(layer.source.currentTime).toBe(2)
+      })
+
       it('should have no audioNode set on creation', function () {
         const layer = new CustomMedia({ startTime: 0, source })
 
